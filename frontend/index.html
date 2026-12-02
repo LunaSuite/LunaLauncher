@@ -709,7 +709,7 @@
             });
         }
 
-        async function configureMyGame(name, game) {
+        async function configureMyGame(game) {
             const appid = String(game?.strings?.appid || '');
             const panel = document.getElementById('myGameSetup');
             const executableInput = document.getElementById('gameExecutable');
