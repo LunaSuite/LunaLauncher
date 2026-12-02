@@ -625,10 +625,24 @@
             document.getElementById('steamButton')?.addEventListener('click', () => openDownload(steamUrl));
             document.getElementById('websiteButton')?.addEventListener('click', () => openDownload(website));
             document.getElementById('showDownloadOptions')?.addEventListener('click', () => showGameDownloadOptions(name));
-            document.getElementById('configureMyGame')?.addEventListener('click', () => {
-                if (!pywebviewReady) return showToast('The Python API is not ready yet.', true);
-                configureMyGame(name);
-            });
+            const configureButton = document.getElementById('configureMyGame');
+            if (configureButton) {
+                configureButton.dataset.artwork = JSON.stringify({
+                    icon: artwork.icon || '',
+                    capsule: artwork.capsule || '',
+                    header: artwork.header || '',
+                    background: artwork.background || '',
+                    background_raw: artwork.background_raw || '',
+                    library_hero: artwork.library_hero || '',
+                    library_capsule: artwork.library_capsule || '',
+                    logo: artwork.logo || ''
+                });
+
+                configureButton.addEventListener('click', () => {
+                    if (!pywebviewReady) return showToast('The Python API is not ready yet.', true);
+                    configureMyGame(name);
+                });
+            }
         }
 
         async function loadMyGames() {
@@ -655,6 +669,20 @@
             games.forEach(game => {
                 const card = document.createElement('article');
                 card.className = 'game-card rounded-xl p-4 flex flex-col gap-3';
+
+                const artwork = game.artwork || {};
+                const imageUrl = safeHttpUrl(
+                    artwork.library_capsule || artwork.capsule || artwork.header || artwork.icon
+                );
+
+                if (imageUrl) {
+                    const image = document.createElement('img');
+                    image.src = imageUrl;
+                    image.alt = '';
+                    image.loading = 'lazy';
+                    image.className = 'w-full aspect-[16/9] object-cover rounded-lg bg-[#0b1324]';
+                    card.appendChild(image);
+                }
 
                 const title = document.createElement('h2');
                 title.className = 'font-semibold truncate';
@@ -696,6 +724,8 @@
         }
 
         async function configureMyGame(name) {
+            const configureButton = document.getElementById('configureMyGame');
+            const artwork = JSON.parse(configureButton.dataset.artwork || '{}');
             const panel = document.getElementById('myGameSetup');
             const executableInput = document.getElementById('gameExecutable');
             const argumentsInput = document.getElementById('gameArguments');
@@ -729,7 +759,8 @@
                 const result = await window.pywebview.api.saveGame(
                     name,
                     executable,
-                    argumentsInput.value.trim() || null
+                    argumentsInput.value.trim() || null,
+                    artwork
                 );
                 showToast(result.message || 'Could not save game.', !result.success);
 
