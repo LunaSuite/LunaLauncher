@@ -286,20 +286,8 @@
                             <h2 class="text-xl font-semibold">Featured Games</h2>
                             <span class="text-xs text-blue-400">Discover</span>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                            <div class="game-card rounded-xl overflow-hidden">
-                                <div class="game-cover relative aspect-[3/4]"><img src="https://placehold.co/600x800/101a2d/60a5fa?text=Featured+1" class="w-full h-full object-cover" alt="Featured game"></div>
-                                <div class="p-4"><h3 class="font-semibold">Featured Game One</h3><p class="text-xs text-gray-500 mt-1">Discover something new</p><button onclick="navigateTo('library')" class="play-btn mt-3 w-full py-2 rounded-lg text-sm">Search Games</button></div>
-                            </div>
-                            <div class="game-card rounded-xl overflow-hidden">
-                                <div class="game-cover relative aspect-[3/4]"><img src="https://placehold.co/600x800/101a2d/60a5fa?text=Featured+2" class="w-full h-full object-cover" alt="Featured game"></div>
-                                <div class="p-4"><h3 class="font-semibold">Featured Game Two</h3><p class="text-xs text-gray-500 mt-1">Discover something new</p><button onclick="navigateTo('library')" class="play-btn mt-3 w-full py-2 rounded-lg text-sm">Search Games</button></div>
-                            </div>
-                            <div class="game-card rounded-xl overflow-hidden">
-                                <div class="game-cover relative aspect-[3/4]"><img src="https://placehold.co/600x800/101a2d/60a5fa?text=Featured+3" class="w-full h-full object-cover" alt="Featured game"></div>
-                                <div class="p-4"><h3 class="font-semibold">Featured Game Three</h3><p class="text-xs text-gray-500 mt-1">Discover something new</p><button onclick="navigateTo('library')" class="play-btn mt-3 w-full py-2 rounded-lg text-sm">Search Games</button></div>
-                            </div>
-                        </div>
+                        <p id="featuredGamesStatus" class="text-sm text-gray-500">Loading featured games...</p>
+                        <div id="featuredGamesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
                     </div>
                 </div>
 
@@ -399,6 +387,8 @@
         const sourceSummary = document.getElementById('sourceSummary');
         const sourceCount = document.getElementById('sourceCount');
         const sourceSearch = document.getElementById('sourceSearch');
+        const featuredGamesGrid = document.getElementById('featuredGamesGrid');
+        const featuredGamesStatus = document.getElementById('featuredGamesStatus');
 
         let currentPage = 'store';
         let searchTimer = null;
@@ -414,6 +404,7 @@
             if (searchInput.value.trim()) searchGames(searchInput.value);
             loadSources();
             loadMyGames();
+            loadFeaturedGames();
         });
 
         function escapeHTML(value) {
@@ -496,6 +487,54 @@
                 card.addEventListener('click', () => openGame(name, game));
                 libraryGrid.appendChild(card);
             });
+        }
+
+        async function loadFeaturedGames() {
+            if (!pywebviewReady || !window.pywebview?.api?.getFeaturedGames) return;
+
+            featuredGamesStatus.textContent = 'Loading featured games...';
+            featuredGamesStatus.classList.remove('hidden');
+            featuredGamesGrid.innerHTML = '';
+
+            try {
+                const result = await window.pywebview.api.getFeaturedGames();
+                if (!result.success) {
+                    throw new Error(result.message || 'Could not load featured games.');
+                }
+
+                const games = Array.isArray(result.games) ? result.games : [];
+                if (!games.length) {
+                    featuredGamesStatus.textContent = 'No featured games found. Add Steam AppIDs to featured.txt.';
+                    return;
+                }
+
+                featuredGamesStatus.classList.add('hidden');
+
+                games.forEach(({ name, game }) => {
+                    const image = safeHttpUrl(
+                        game?.grids?.library_capsule ||
+                        game?.grids?.capsule ||
+                        game?.grids?.header ||
+                        game?.grids?.icon
+                    );
+                    const developers = game?.strings?.developers || [];
+                    const card = document.createElement('div');
+                    card.className = 'game-card rounded-xl overflow-hidden cursor-pointer';
+                    card.innerHTML = `
+                        <div class="game-cover relative aspect-[3/4] bg-[#0b1324]">
+                            ${image ? `<img src="${escapeHTML(image)}" class="w-full h-full object-cover" alt="${escapeHTML(name)}" loading="lazy">` : ''}
+                        </div>
+                        <div class="p-4">
+                            <h3 class="font-semibold truncate">${escapeHTML(name)}</h3>
+                            <p class="text-xs text-gray-500 mt-1">${escapeHTML(developers.join(', ') || 'Steam game')}</p>
+                            <button class="play-btn mt-3 w-full py-2 rounded-lg text-sm">View Game</button>
+                        </div>`;
+                    card.addEventListener('click', () => openGame(name, game));
+                    featuredGamesGrid.appendChild(card);
+                });
+            } catch (error) {
+                featuredGamesStatus.textContent = error.message || 'Could not load featured games.';
+            }
         }
 
         function searchGames(query) {
