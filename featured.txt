@@ -1,0 +1,3 @@
+# LunaLauncher featured games
+# Add one Steam AppID per line.
+# Lines starting with # and blank lines are ignored.
