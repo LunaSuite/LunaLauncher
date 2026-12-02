@@ -627,7 +627,7 @@
             document.getElementById('showDownloadOptions')?.addEventListener('click', () => showGameDownloadOptions(name));
             document.getElementById('configureMyGame')?.addEventListener('click', () => {
                 if (!pywebviewReady) return showToast('The Python API is not ready yet.', true);
-                configureMyGame(game);
+                configureMyGame(name);
             });
         }
 
@@ -709,8 +709,7 @@
             });
         }
 
-        async function configureMyGame(game) {
-            const appid = String(game?.strings?.appid || '');
+        async function configureMyGame(name) {
             const panel = document.getElementById('myGameSetup');
             const executableInput = document.getElementById('gameExecutable');
             const argumentsInput = document.getElementById('gameArguments');
@@ -719,14 +718,24 @@
             panel.classList.remove('hidden');
             configureButton.textContent = 'Configure game';
 
+            let appid = '';
+
             try {
+                const lookup = await window.pywebview.api.getAppId(name);
+                if (!lookup?.success || !lookup.appid) {
+                    throw new Error(lookup?.message || 'Could not retrieve this game’s Steam AppID.');
+                }
+
+                appid = String(lookup.appid);
                 const games = await window.pywebview.api.getMyGames();
                 const existing = (games || []).find(item => String(item.appid) === appid);
                 executableInput.value = existing?.executable || '';
                 argumentsInput.value = existing?.arguments || '';
                 configureButton.textContent = existing ? 'Edit My Games entry' : 'Add to My Games';
             } catch (error) {
-                showToast('Could not load your saved game settings.', true);
+                panel.classList.add('hidden');
+                showToast(error.message || 'Could not retrieve the game’s Steam AppID.', true);
+                return;
             }
 
             document.getElementById('browseGameExecutable').onclick = async () => {
