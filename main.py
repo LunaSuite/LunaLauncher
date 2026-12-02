@@ -254,7 +254,11 @@ class Api:
     ):
         try:
             name = str(name or "").strip()
-            executable_path = Path(str(executable or "").strip()).expanduser()
+            executable_value = str(executable or "").strip()
+            if len(executable_value) >= 2 and executable_value[0] == executable_value[-1] == '"':
+                executable_value = executable_value[1:-1]
+
+            executable_path = Path(executable_value).expanduser()
             arguments = str(arguments or "").strip() or None
 
             if not name:
