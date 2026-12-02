@@ -193,7 +193,7 @@ class Api:
                 raise ValueError("The application window is not ready.")
 
             selection = webview.windows[0].create_file_dialog(
-                webview.OPEN_DIALOG,
+                webview.FileDialog.OPEN,
                 allow_multiple=False,
                 file_types=("Executable files (*.exe)", "All files (*.*)")
             )
@@ -205,8 +205,11 @@ class Api:
         except Exception as error:
             return {"success": False, "message": str(error)}
 
-    def saveGame(self, name: str, appid: str, executable: str, arguments: str = ""):
+    def saveGame(self, name: str = "", appid: str = "", executable: str = "", arguments: str = ""):
         try:
+            if not name or not appid or not executable:
+                raise ValueError("Missing game details. Please select a game executable and try again.")
+
             name = str(name).strip()
             appid = str(appid).strip()
             executable_path = Path(str(executable).strip()).expanduser()
@@ -374,7 +377,7 @@ class Api:
             if not windows:
                 raise ValueError("The application window is not ready.")
             selection = windows[0].create_file_dialog(
-                webview.OPEN_DIALOG,
+                webview.FileDialog.OPEN,
                 allow_multiple=False,
                 file_types=("JSON files (*.json)",)
             )
