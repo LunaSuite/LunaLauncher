@@ -241,17 +241,24 @@ class Api:
                 return {"success": False, "cancelled": True, "message": "Selection cancelled."}
 
             path = selection[0] if isinstance(selection, (list, tuple)) else selection
+            print(f"PATH : {str(Path(path).resolve())}")
             return {"success": True, "path": str(Path(path).resolve())}
         except Exception as error:
             return {"success": False, "message": str(error)}
 
-    def saveGame(
-        self,
-        name: str,
-        executable: str,
-        arguments: str | None = None,
-        artwork: dict | None = None
-    ):
+    # def saveGame(
+    #     self,
+    #     name: str,
+    #     executable: str,
+    #     arguments: str | None = None,
+    #     artwork: dict | None = None
+    # ):
+    def saveGame(self, data):
+        name = data.get("name")
+        executable = data.get("executable")
+        arguments = data.get("arguments") or None
+        artwork = data.get("artwork") or {}
+        print("saveGame arguments:", repr(name), repr(executable), repr(arguments), repr(artwork))
         try:
             name = str(name or "").strip()
             executable_value = str(executable or "").strip()
@@ -259,11 +266,13 @@ class Api:
                 executable_value = executable_value[1:-1]
 
             executable_path = Path(executable_value).expanduser()
+            print(executable_path)
             arguments = str(arguments or "").strip() or None
 
             if not name:
                 raise ValueError("Game name is missing.")
             if not executable_path.is_file():
+                print("FILE :", executable_path)
                 raise ValueError("Select an existing executable file.")
 
             artwork = artwork if isinstance(artwork, dict) else {}
@@ -303,6 +312,7 @@ class Api:
             save_games(self.games)
             return {"success": True, "message": "Game saved to My Games."}
         except Exception as error:
+            print(error)
             return {"success": False, "message": str(error)}
 
     def removeGame(self, name: str):

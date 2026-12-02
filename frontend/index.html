@@ -754,12 +754,12 @@
                     return;
                 }
 
-                const result = await window.pywebview.api.saveGame(
-                    name,
-                    executable,
-                    argumentsInput.value.trim() || null,
-                    artwork
-                );
+                const result = await window.pywebview.api.saveGame({
+                    name: name,
+                    executable: executable,
+                    arguments: argumentsInput.value.trim(),
+                    artwork: artwork
+                });
                 showToast(result.message || 'Could not save game.', !result.success);
 
                 if (result.success) {
