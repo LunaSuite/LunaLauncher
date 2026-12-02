@@ -355,6 +355,30 @@ class Api:
             }
         }
 
+    def getAppId(self, name: str):
+        name = str(name or "").strip()
+        if not name:
+            return {"success": False, "message": "Game name is missing."}
+
+        try:
+            results = search_steam(name)
+            normalized_name = name.casefold()
+            match = next(
+                (
+                    result for result in results
+                    if str(result.get("name") or "").strip().casefold() == normalized_name
+                    and result.get("id")
+                ),
+                None
+            )
+
+            if not match:
+                return {"success": False, "message": f"Could not find an exact Steam match for {name}."}
+
+            return {"success": True, "appid": str(match["id"])}
+        except Exception as error:
+            return {"success": False, "message": str(error)}
+
     def getStrings(self, name: str):
         if not name:
             return {}
