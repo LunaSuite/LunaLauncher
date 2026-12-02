@@ -257,7 +257,7 @@ class Api:
         try:
             appid = str(appid or "").strip()
             executable_path = Path(str(executable or "").strip()).expanduser()
-            arguments = str(arguments).strip() or None if arguments is not None else None
+            arguments = str(arguments or "").strip() or None
 
             if not appid.isdigit():
                 raise ValueError("Invalid Steam AppID.")
