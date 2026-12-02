@@ -627,7 +627,7 @@
             document.getElementById('showDownloadOptions')?.addEventListener('click', () => showGameDownloadOptions(name));
             document.getElementById('configureMyGame')?.addEventListener('click', () => {
                 if (!pywebviewReady) return showToast('The Python API is not ready yet.', true);
-                configureMyGame(name, game);
+                configureMyGame(game);
             });
         }
 
@@ -655,9 +655,24 @@
             games.forEach(game => {
                 const card = document.createElement('article');
                 card.className = 'game-card rounded-xl p-4 flex flex-col gap-3';
+
+                const artwork = safeHttpUrl(getImage(game.steam));
+                if (artwork) {
+                    const image = document.createElement('img');
+                    image.src = artwork;
+                    image.alt = '';
+                    image.loading = 'lazy';
+                    image.className = 'w-full aspect-[16/9] object-cover rounded-lg bg-[#0b1324]';
+                    card.appendChild(image);
+                }
+
                 const title = document.createElement('h2');
                 title.className = 'font-semibold truncate';
-                title.textContent = game.name;
+                title.textContent = game.name || `App ${game.appid}`;
+
+                const appid = document.createElement('p');
+                appid.className = 'text-xs text-blue-300';
+                appid.textContent = `Steam AppID: ${game.appid}`;
 
                 const executable = document.createElement('p');
                 executable.className = 'text-xs text-gray-500 break-all';
@@ -682,14 +697,14 @@
                 remove.className = 'secondary-btn rounded-lg px-3 py-2 text-sm text-red-300';
                 remove.textContent = 'Remove';
                 remove.addEventListener('click', async () => {
-                    if (!confirm(`Remove ${game.name} from My Games?`)) return;
+                    if (!confirm(`Remove ${game.name || `App ${game.appid}`} from My Games?`)) return;
                     const result = await window.pywebview.api.removeGame(game.appid);
                     showToast(result.message || 'Operation completed.', !result.success);
                     await loadMyGames();
                 });
 
                 actions.append(launch, remove);
-                card.append(title, executable, args, actions);
+                card.append(title, appid, executable, args, actions);
                 grid.appendChild(card);
             });
         }
@@ -728,10 +743,9 @@
                 }
 
                 const result = await window.pywebview.api.saveGame(
-                    name,
                     appid,
                     executable,
-                    argumentsInput.value
+                    argumentsInput.value.trim() || null
                 );
                 showToast(result.message || 'Could not save game.', !result.success);
 
