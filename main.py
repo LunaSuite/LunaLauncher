@@ -190,45 +190,42 @@ class Api:
             if not isinstance(item, dict):
                 continue
 
+            name = str(item.get("name") or "").strip()
             appid = str(item.get("appid") or "").strip()
             executable = str(item.get("executable") or "").strip()
-            if not appid.isdigit() or not executable:
+            if not executable:
+                continue
+
+            if not name and appid.isdigit():
+                try:
+                    steam_game = get_game(int(appid))
+                    name = str(steam_game.get("name") or "").strip() if steam_game else ""
+                except Exception:
+                    name = ""
+
+                if not name:
+                    name = f"App {appid}"
+
+            if not name:
                 continue
 
             arguments = str(item.get("arguments") or "").strip() or None
+            artwork = item.get("artwork")
+            if not isinstance(artwork, dict):
+                artwork = {}
+
             self.games.append({
-                "appid": appid,
+                "name": name,
                 "executable": executable,
-                "arguments": arguments
+                "arguments": arguments,
+                "artwork": artwork
             })
 
         if self.games != saved_games:
             save_games(self.games)
 
     def getMyGames(self):
-        output = []
-
-        for entry in self.games:
-            appid = entry["appid"]
-            game = self.game_cache.get(appid)
-
-            if game is None:
-                try:
-                    game = get_game(int(appid))
-                except Exception:
-                    game = None
-
-                if game:
-                    self.game_cache[appid] = game
-
-            steam_data = self._format_game(appid, game) if game else None
-            output.append({
-                **entry,
-                "name": game.get("name") if game else f"App {appid}",
-                "steam": steam_data
-            })
-
-        return output
+        return self.games
 
     def selectExecutable(self):
         try:
@@ -250,28 +247,48 @@ class Api:
 
     def saveGame(
         self,
-        appid: str,
+        name: str,
         executable: str,
-        arguments: str | None = None
+        arguments: str | None = None,
+        artwork: dict | None = None
     ):
         try:
-            appid = str(appid or "").strip()
+            name = str(name or "").strip()
             executable_path = Path(str(executable or "").strip()).expanduser()
             arguments = str(arguments or "").strip() or None
 
-            if not appid.isdigit():
-                raise ValueError("Invalid Steam AppID.")
+            if not name:
+                raise ValueError("Game name is missing.")
             if not executable_path.is_file():
                 raise ValueError("Select an existing executable file.")
 
+            artwork = artwork if isinstance(artwork, dict) else {}
+            artwork = {
+                key: value
+                for key, value in artwork.items()
+                if key in {
+                    "icon",
+                    "capsule",
+                    "header",
+                    "background",
+                    "background_raw",
+                    "library_hero",
+                    "library_capsule",
+                    "logo"
+                }
+                and isinstance(value, str)
+                and value.startswith("https://")
+            }
+
             entry = {
-                "appid": appid,
+                "name": name,
                 "executable": str(executable_path.resolve()),
-                "arguments": arguments
+                "arguments": arguments,
+                "artwork": artwork
             }
 
             existing = next(
-                (game for game in self.games if game["appid"] == appid),
+                (game for game in self.games if game["name"].casefold() == name.casefold()),
                 None
             )
             if existing:
@@ -284,12 +301,12 @@ class Api:
         except Exception as error:
             return {"success": False, "message": str(error)}
 
-    def removeGame(self, appid: str):
-        appid = str(appid)
+    def removeGame(self, name: str):
+        name = str(name or "").strip()
         original_count = len(self.games)
         self.games = [
             game for game in self.games
-            if str(game.get("appid")) != appid
+            if game.get("name", "").casefold() != name.casefold()
         ]
 
         if len(self.games) == original_count:
@@ -298,9 +315,10 @@ class Api:
         save_games(self.games)
         return {"success": True, "message": "Game removed from My Games."}
 
-    def launchGame(self, appid: str):
+    def launchGame(self, name: str):
+        name = str(name or "").strip()
         game = next(
-            (item for item in self.games if str(item.get("appid")) == str(appid)),
+            (item for item in self.games if item.get("name", "").casefold() == name.casefold()),
             None
         )
         if not game:
@@ -317,7 +335,7 @@ class Api:
                 cwd=str(executable.parent),
                 shell=False
             )
-            return {"success": True, "message": f"Launching App {appid}."}
+            return {"success": True, "message": f"Launching {name}."}
         except (OSError, ValueError) as error:
             return {"success": False, "message": f"Could not launch the game: {error}"}
 
@@ -354,30 +372,6 @@ class Api:
                 "logo": game.get("logo")
             }
         }
-
-    def getAppId(self, name: str):
-        name = str(name or "").strip()
-        if not name:
-            return {"success": False, "message": "Game name is missing."}
-
-        try:
-            results = search_steam(name)
-            normalized_name = name.casefold()
-            match = next(
-                (
-                    result for result in results
-                    if str(result.get("name") or "").strip().casefold() == normalized_name
-                    and result.get("id")
-                ),
-                None
-            )
-
-            if not match:
-                return {"success": False, "message": f"Could not find an exact Steam match for {name}."}
-
-            return {"success": True, "appid": str(match["id"])}
-        except Exception as error:
-            return {"success": False, "message": str(error)}
 
     def getStrings(self, name: str):
         if not name:
