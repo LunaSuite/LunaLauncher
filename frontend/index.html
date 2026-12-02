@@ -656,23 +656,9 @@
                 const card = document.createElement('article');
                 card.className = 'game-card rounded-xl p-4 flex flex-col gap-3';
 
-                const artwork = safeHttpUrl(getImage(game.steam));
-                if (artwork) {
-                    const image = document.createElement('img');
-                    image.src = artwork;
-                    image.alt = '';
-                    image.loading = 'lazy';
-                    image.className = 'w-full aspect-[16/9] object-cover rounded-lg bg-[#0b1324]';
-                    card.appendChild(image);
-                }
-
                 const title = document.createElement('h2');
                 title.className = 'font-semibold truncate';
-                title.textContent = game.name || `App ${game.appid}`;
-
-                const appid = document.createElement('p');
-                appid.className = 'text-xs text-blue-300';
-                appid.textContent = `Steam AppID: ${game.appid}`;
+                title.textContent = game.name;
 
                 const executable = document.createElement('p');
                 executable.className = 'text-xs text-gray-500 break-all';
@@ -689,7 +675,7 @@
                 launch.className = 'play-btn rounded-lg px-4 py-2 text-sm font-semibold flex-1';
                 launch.textContent = 'Play';
                 launch.addEventListener('click', async () => {
-                    const result = await window.pywebview.api.launchGame(game.appid);
+                    const result = await window.pywebview.api.launchGame(game.name);
                     showToast(result.message || 'Launch request completed.', !result.success);
                 });
 
@@ -697,14 +683,14 @@
                 remove.className = 'secondary-btn rounded-lg px-3 py-2 text-sm text-red-300';
                 remove.textContent = 'Remove';
                 remove.addEventListener('click', async () => {
-                    if (!confirm(`Remove ${game.name || `App ${game.appid}`} from My Games?`)) return;
-                    const result = await window.pywebview.api.removeGame(game.appid);
+                    if (!confirm(`Remove ${game.name} from My Games?`)) return;
+                    const result = await window.pywebview.api.removeGame(game.name);
                     showToast(result.message || 'Operation completed.', !result.success);
                     await loadMyGames();
                 });
 
                 actions.append(launch, remove);
-                card.append(title, appid, executable, args, actions);
+                card.append(title, executable, args, actions);
                 grid.appendChild(card);
             });
         }
@@ -718,25 +704,14 @@
             panel.classList.remove('hidden');
             configureButton.textContent = 'Configure game';
 
-            let appid = '';
+            const games = await window.pywebview.api.getMyGames();
+            const existing = (games || []).find(
+                item => item.name.toLowerCase() === name.toLowerCase()
+            );
 
-            try {
-                const lookup = await window.pywebview.api.getAppId(name);
-                if (!lookup?.success || !lookup.appid) {
-                    throw new Error(lookup?.message || 'Could not retrieve this game’s Steam AppID.');
-                }
-
-                appid = String(lookup.appid);
-                const games = await window.pywebview.api.getMyGames();
-                const existing = (games || []).find(item => String(item.appid) === appid);
-                executableInput.value = existing?.executable || '';
-                argumentsInput.value = existing?.arguments || '';
-                configureButton.textContent = existing ? 'Edit My Games entry' : 'Add to My Games';
-            } catch (error) {
-                panel.classList.add('hidden');
-                showToast(error.message || 'Could not retrieve the game’s Steam AppID.', true);
-                return;
-            }
+            executableInput.value = existing?.executable || '';
+            argumentsInput.value = existing?.arguments || '';
+            configureButton.textContent = existing ? 'Edit My Games entry' : 'Add to My Games';
 
             document.getElementById('browseGameExecutable').onclick = async () => {
                 const result = await window.pywebview.api.selectExecutable();
@@ -752,7 +727,7 @@
                 }
 
                 const result = await window.pywebview.api.saveGame(
-                    appid,
+                    name,
                     executable,
                     argumentsInput.value.trim() || null
                 );
