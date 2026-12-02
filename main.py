@@ -182,10 +182,53 @@ def normalize_source(data):
 class Api:
     def __init__(self):
         self.sources = load_registry()
-        self.games = load_games()
+        self.game_cache = {}
+        self.games = []
+
+        saved_games = load_games()
+        for item in saved_games:
+            if not isinstance(item, dict):
+                continue
+
+            appid = str(item.get("appid") or "").strip()
+            executable = str(item.get("executable") or "").strip()
+            if not appid.isdigit() or not executable:
+                continue
+
+            arguments = str(item.get("arguments") or "").strip() or None
+            self.games.append({
+                "appid": appid,
+                "executable": executable,
+                "arguments": arguments
+            })
+
+        if self.games != saved_games:
+            save_games(self.games)
 
     def getMyGames(self):
-        return self.games
+        output = []
+
+        for entry in self.games:
+            appid = entry["appid"]
+            game = self.game_cache.get(appid)
+
+            if game is None:
+                try:
+                    game = get_game(int(appid))
+                except Exception:
+                    game = None
+
+                if game:
+                    self.game_cache[appid] = game
+
+            steam_data = self._format_game(appid, game) if game else None
+            output.append({
+                **entry,
+                "name": game.get("name") if game else f"App {appid}",
+                "steam": steam_data
+            })
+
+        return output
 
     def selectExecutable(self):
         try:
@@ -193,7 +236,7 @@ class Api:
                 raise ValueError("The application window is not ready.")
 
             selection = webview.windows[0].create_file_dialog(
-                webview.OPEN_DIALOG,
+                webview.FileDialog.OPEN,
                 allow_multiple=False,
                 file_types=("Executable files (*.exe)", "All files (*.*)")
             )
@@ -205,26 +248,30 @@ class Api:
         except Exception as error:
             return {"success": False, "message": str(error)}
 
-    def saveGame(self, name: str, appid: str, executable: str, arguments: str = ""):
+    def saveGame(
+        self,
+        appid: str,
+        executable: str,
+        arguments: str | None = None
+    ):
         try:
-            name = str(name).strip()
-            appid = str(appid).strip()
-            executable_path = Path(str(executable).strip()).expanduser()
+            appid = str(appid or "").strip()
+            executable_path = Path(str(executable or "").strip()).expanduser()
+            arguments = str(arguments or "").strip() or None
 
-            if not name or not appid.isdigit():
-                raise ValueError("Invalid game information.")
+            if not appid.isdigit():
+                raise ValueError("Invalid Steam AppID.")
             if not executable_path.is_file():
                 raise ValueError("Select an existing executable file.")
 
             entry = {
-                "name": name,
                 "appid": appid,
                 "executable": str(executable_path.resolve()),
-                "arguments": str(arguments or "").strip()
+                "arguments": arguments
             }
 
             existing = next(
-                (game for game in self.games if str(game.get("appid")) == appid),
+                (game for game in self.games if game["appid"] == appid),
                 None
             )
             if existing:
@@ -233,7 +280,7 @@ class Api:
                 self.games.append(entry)
 
             save_games(self.games)
-            return {"success": True, "message": f"{name} was added to My Games."}
+            return {"success": True, "message": "Game saved to My Games."}
         except Exception as error:
             return {"success": False, "message": str(error)}
 
@@ -264,15 +311,49 @@ class Api:
             return {"success": False, "message": "The configured executable no longer exists."}
 
         try:
-            arguments = shlex.split(game.get("arguments", ""), posix=True)
+            arguments = shlex.split(game.get("arguments") or "", posix=True)
             subprocess.Popen(
                 [str(executable), *arguments],
                 cwd=str(executable.parent),
                 shell=False
             )
-            return {"success": True, "message": f"Launching {game.get('name', 'game')}."}
+            return {"success": True, "message": f"Launching App {appid}."}
         except (OSError, ValueError) as error:
             return {"success": False, "message": f"Could not launch the game: {error}"}
+
+    @staticmethod
+    def _format_game(appid, game):
+        return {
+            "strings": {
+                "appid": appid,
+                "description": game.get("short_description"),
+                "description_full": game.get("detailed_description"),
+                "developers": game.get("developers", []),
+                "publishers": game.get("publishers", []),
+                "release_date": game.get("release_date", {}).get("date"),
+                "genres": [genre.get("description") for genre in game.get("genres", [])],
+                "categories": [category.get("description") for category in game.get("categories", [])],
+                "website": game.get("website"),
+                "platforms": game.get("platforms", {})
+            },
+            "imgs": {
+                "screenshots": [shot.get("path_full") for shot in game.get("screenshots", [])],
+                "trailers": [
+                    movie.get("webm", {}).get("max") or movie.get("mp4", {}).get("max")
+                    for movie in game.get("movies", [])
+                ]
+            },
+            "grids": {
+                "icon": game.get("capsule_image"),
+                "header": game.get("header_image"),
+                "capsule": game.get("capsule_image"),
+                "background": game.get("background"),
+                "background_raw": game.get("background_raw"),
+                "library_hero": game.get("library_hero"),
+                "library_capsule": game.get("library_capsule"),
+                "logo": game.get("logo")
+            }
+        }
 
     def getStrings(self, name: str):
         if not name:
@@ -291,37 +372,9 @@ class Api:
             if not game:
                 continue
 
-            output[game_name] = {
-                "strings": {
-                    "appid": appid,
-                    "description": game.get("short_description"),
-                    "description_full": game.get("detailed_description"),
-                    "developers": game.get("developers", []),
-                    "publishers": game.get("publishers", []),
-                    "release_date": game.get("release_date", {}).get("date"),
-                    "genres": [genre.get("description") for genre in game.get("genres", [])],
-                    "categories": [category.get("description") for category in game.get("categories", [])],
-                    "website": game.get("website"),
-                    "platforms": game.get("platforms", {})
-                },
-                "imgs": {
-                    "screenshots": [shot.get("path_full") for shot in game.get("screenshots", [])],
-                    "trailers": [
-                        movie.get("webm", {}).get("max") or movie.get("mp4", {}).get("max")
-                        for movie in game.get("movies", [])
-                    ]
-                },
-                "grids": {
-                    "icon": game.get("capsule_image"),
-                    "header": game.get("header_image"),
-                    "capsule": game.get("capsule_image"),
-                    "background": game.get("background"),
-                    "background_raw": game.get("background_raw"),
-                    "library_hero": game.get("library_hero"),
-                    "library_capsule": game.get("library_capsule"),
-                    "logo": game.get("logo")
-                }
-            }
+            appid = str(appid)
+            self.game_cache[appid] = game
+            output[game_name] = self._format_game(appid, game)
 
         return output
 
@@ -374,7 +427,7 @@ class Api:
             if not windows:
                 raise ValueError("The application window is not ready.")
             selection = windows[0].create_file_dialog(
-                webview.OPEN_DIALOG,
+                webview.FileDialog.OPEN,
                 allow_multiple=False,
                 file_types=("JSON files (*.json)",)
             )
