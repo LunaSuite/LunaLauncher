@@ -1,10 +1,11 @@
 import json
 import os
 import re
+import shlex
+import subprocess
 import sys
 import uuid
 import webbrowser
-import time
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
@@ -33,6 +34,7 @@ def get_data_dir():
 
 DATA_DIR = get_data_dir()
 SOURCES_FILE = DATA_DIR / "sources.json"
+GAMES_FILE = DATA_DIR / "games.json"
 
 
 def load_registry():
@@ -52,6 +54,25 @@ def save_registry(sources):
     with temporary_file.open("w", encoding="utf-8") as file:
         json.dump(sources, file, indent=4, ensure_ascii=False)
     temporary_file.replace(SOURCES_FILE)
+
+
+def load_games():
+    if not GAMES_FILE.exists():
+        return []
+
+    try:
+        with GAMES_FILE.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+        return data if isinstance(data, list) else []
+    except (OSError, json.JSONDecodeError):
+        return []
+
+
+def save_games(games):
+    temporary_file = GAMES_FILE.with_suffix(".tmp")
+    with temporary_file.open("w", encoding="utf-8") as file:
+        json.dump(games, file, indent=4, ensure_ascii=False)
+    temporary_file.replace(GAMES_FILE)
 
 
 def validate_source_url(url):
@@ -161,6 +182,97 @@ def normalize_source(data):
 class Api:
     def __init__(self):
         self.sources = load_registry()
+        self.games = load_games()
+
+    def getMyGames(self):
+        return self.games
+
+    def selectExecutable(self):
+        try:
+            if not webview.windows:
+                raise ValueError("The application window is not ready.")
+
+            selection = webview.windows[0].create_file_dialog(
+                webview.OPEN_DIALOG,
+                allow_multiple=False,
+                file_types=("Executable files (*.exe)", "All files (*.*)")
+            )
+            if not selection:
+                return {"success": False, "cancelled": True, "message": "Selection cancelled."}
+
+            path = selection[0] if isinstance(selection, (list, tuple)) else selection
+            return {"success": True, "path": str(Path(path).resolve())}
+        except Exception as error:
+            return {"success": False, "message": str(error)}
+
+    def saveGame(self, name: str, appid: str, executable: str, arguments: str = ""):
+        try:
+            name = str(name).strip()
+            appid = str(appid).strip()
+            executable_path = Path(str(executable).strip()).expanduser()
+
+            if not name or not appid.isdigit():
+                raise ValueError("Invalid game information.")
+            if not executable_path.is_file():
+                raise ValueError("Select an existing executable file.")
+
+            entry = {
+                "name": name,
+                "appid": appid,
+                "executable": str(executable_path.resolve()),
+                "arguments": str(arguments or "").strip()
+            }
+
+            existing = next(
+                (game for game in self.games if str(game.get("appid")) == appid),
+                None
+            )
+            if existing:
+                existing.update(entry)
+            else:
+                self.games.append(entry)
+
+            save_games(self.games)
+            return {"success": True, "message": f"{name} was added to My Games."}
+        except Exception as error:
+            return {"success": False, "message": str(error)}
+
+    def removeGame(self, appid: str):
+        appid = str(appid)
+        original_count = len(self.games)
+        self.games = [
+            game for game in self.games
+            if str(game.get("appid")) != appid
+        ]
+
+        if len(self.games) == original_count:
+            return {"success": False, "message": "Game not found."}
+
+        save_games(self.games)
+        return {"success": True, "message": "Game removed from My Games."}
+
+    def launchGame(self, appid: str):
+        game = next(
+            (item for item in self.games if str(item.get("appid")) == str(appid)),
+            None
+        )
+        if not game:
+            return {"success": False, "message": "Game not found in My Games."}
+
+        executable = Path(game.get("executable", "")).expanduser()
+        if not executable.is_file():
+            return {"success": False, "message": "The configured executable no longer exists."}
+
+        try:
+            arguments = shlex.split(game.get("arguments", ""), posix=True)
+            subprocess.Popen(
+                [str(executable), *arguments],
+                cwd=str(executable.parent),
+                shell=False
+            )
+            return {"success": True, "message": f"Launching {game.get('name', 'game')}."}
+        except (OSError, ValueError) as error:
+            return {"success": False, "message": f"Could not launch the game: {error}"}
 
     def getStrings(self, name: str):
         if not name:
