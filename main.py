@@ -16,6 +16,9 @@ from backend.steam import search_steam, get_game
 
 APP_NAME = "LunaLauncher"
 MAX_SOURCE_SIZE = 2 * 1024 * 1024
+MAX_FEATURED_SIZE = 64 * 1024
+MAX_FEATURED_GAMES = 20
+FEATURED_GAMES_URL = "https://raw.githubusercontent.com/LunaSuite/LunaLauncher/main/featured.txt"
 
 
 def get_data_dir():
@@ -385,6 +388,79 @@ class Api:
                 "library_capsule": game.get("library_capsule"),
                 "logo": game.get("logo")
             }
+        }
+
+    def getFeaturedGames(self):
+        request = Request(
+            FEATURED_GAMES_URL,
+            headers={
+                "User-Agent": "LunaLauncher/0.1.0",
+                "Accept": "text/plain"
+            }
+        )
+
+        try:
+            with urlopen(request, timeout=15) as response:
+                validate_source_url(response.geturl())
+                content_length = response.headers.get("Content-Length")
+                if content_length and int(content_length) > MAX_FEATURED_SIZE:
+                    raise ValueError("The featured list is larger than 64 KB.")
+                content = response.read(MAX_FEATURED_SIZE + 1)
+        except HTTPError as error:
+            return {"success": False, "message": f"Featured list returned HTTP {error.code}.", "games": []}
+        except URLError as error:
+            return {"success": False, "message": f"Could not reach the featured list: {error.reason}", "games": []}
+        except TimeoutError:
+            return {"success": False, "message": "The featured list request timed out.", "games": []}
+        except ValueError as error:
+            return {"success": False, "message": str(error), "games": []}
+
+        if len(content) > MAX_FEATURED_SIZE:
+            return {"success": False, "message": "The featured list is larger than 64 KB.", "games": []}
+
+        try:
+            lines = content.decode("utf-8-sig").splitlines()
+        except UnicodeDecodeError:
+            return {"success": False, "message": "The featured list must use UTF-8 encoding.", "games": []}
+
+        appids = []
+        seen = set()
+
+        for line in lines:
+            appid = line.split("#", 1)[0].strip()
+            if not appid or not appid.isdecimal() or appid in seen:
+                continue
+
+            seen.add(appid)
+            appids.append(appid)
+
+            if len(appids) >= MAX_FEATURED_GAMES:
+                break
+
+        featured_games = []
+
+        for appid in appids:
+            try:
+                game = self.game_cache.get(appid)
+                if game is None:
+                    game = get_game(int(appid))
+
+                if not game:
+                    continue
+
+                self.game_cache[appid] = game
+                name = str(game.get("name") or f"App {appid}").strip()
+                featured_games.append({
+                    "name": name,
+                    "game": self._format_game(appid, game)
+                })
+            except Exception:
+                continue
+
+        return {
+            "success": True,
+            "message": "",
+            "games": featured_games
         }
 
     def getStrings(self, name: str):
