@@ -210,10 +210,15 @@ class Api:
                 continue
 
             arguments = str(item.get("arguments") or "").strip() or None
+            artwork = item.get("artwork")
+            if not isinstance(artwork, dict):
+                artwork = {}
+
             self.games.append({
                 "name": name,
                 "executable": executable,
-                "arguments": arguments
+                "arguments": arguments,
+                "artwork": artwork
             })
 
         if self.games != saved_games:
@@ -244,7 +249,8 @@ class Api:
         self,
         name: str,
         executable: str,
-        arguments: str | None = None
+        arguments: str | None = None,
+        artwork: dict | None = None
     ):
         try:
             name = str(name or "").strip()
@@ -256,10 +262,29 @@ class Api:
             if not executable_path.is_file():
                 raise ValueError("Select an existing executable file.")
 
+            artwork = artwork if isinstance(artwork, dict) else {}
+            artwork = {
+                key: value
+                for key, value in artwork.items()
+                if key in {
+                    "icon",
+                    "capsule",
+                    "header",
+                    "background",
+                    "background_raw",
+                    "library_hero",
+                    "library_capsule",
+                    "logo"
+                }
+                and isinstance(value, str)
+                and value.startswith("https://")
+            }
+
             entry = {
                 "name": name,
                 "executable": str(executable_path.resolve()),
-                "arguments": arguments
+                "arguments": arguments,
+                "artwork": artwork
             }
 
             existing = next(
