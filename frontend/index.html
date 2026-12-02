@@ -241,6 +241,11 @@
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h16M4 20h16"/></svg>
                 <span class="text-sm font-medium">Library</span>
             </a>
+            <a href="#" data-page="my-games" class="nav-link flex items-center gap-3 py-2.5 px-3 rounded-lg">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 10h8M8 14h5"/></svg>
+                <span class="text-sm font-medium">My Games</span>
+                <span id="myGameCount" class="ml-auto text-[10px] bg-blue-500/15 text-blue-300 px-2 py-0.5 rounded-full">0</span>
+            </a>
             <a href="#" data-page="sources" class="nav-link flex items-center gap-3 py-2.5 px-3 rounded-lg">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 9h8M8 13h5"/><path d="M8 3v4M16 3v4"/></svg>
                 <span class="text-sm font-medium">Sources</span>
@@ -302,6 +307,17 @@
                     <div><h1 class="text-2xl font-bold">Discover Games</h1><p class="text-gray-500 text-sm mt-2">Search and discover your next game through Steam.</p></div>
                     <div id="libraryGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6"></div>
                     <div id="searchStatus" class="text-center text-gray-500 py-16"><p>Search for a game to get started.</p></div>
+                </div>
+
+                <div id="page-my-games" class="page hidden space-y-6">
+                    <div>
+                        <h1 class="text-2xl font-bold">My Games</h1>
+                        <p class="text-gray-500 text-sm mt-2">Your personal game library. Add games from Discover Games and configure their executable.</p>
+                    </div>
+                    <div id="myGamesGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5"></div>
+                    <div id="myGamesEmpty" class="game-card rounded-xl p-8 text-center text-sm text-gray-500">
+                        Your library is empty. Search for a game in Discover Games and add it here.
+                    </div>
                 </div>
 
                 <div id="page-sources" class="page hidden space-y-6">
@@ -397,6 +413,7 @@
             pywebviewReady = true;
             if (searchInput.value.trim()) searchGames(searchInput.value);
             loadSources();
+            loadMyGames();
         });
 
         function escapeHTML(value) {
@@ -437,6 +454,7 @@
             currentPage = pageName;
             if (pageName === 'library') searchInput.focus();
             if (pageName === 'sources') loadSources();
+            if (pageName === 'my-games') loadMyGames();
         }
 
         navLinks.forEach(link => link.addEventListener('click', event => {
@@ -569,6 +587,30 @@
                         </div>
                         <div class="border-t border-blue-500/10 pt-5 space-y-3">
                             <div>
+                                <h2 class="text-lg font-semibold">Add to My Games</h2>
+                                <p class="text-xs text-gray-500 mt-1">Choose the game's executable and optional launch arguments.</p>
+                            </div>
+                            <button id="configureMyGame" class="play-btn px-5 py-3 rounded-xl text-sm font-semibold">Add to My Games</button>
+                            <div id="myGameSetup" class="hidden game-card rounded-xl p-4 space-y-3">
+                                <div>
+                                    <label for="gameExecutable" class="block text-xs text-gray-400 mb-2">Executable (.exe)</label>
+                                    <div class="flex gap-2">
+                                        <input id="gameExecutable" class="source-input min-w-0" type="text" placeholder="Select the game's executable" readonly>
+                                        <button id="browseGameExecutable" class="secondary-btn shrink-0 rounded-lg px-4 text-sm">Browse</button>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label for="gameArguments" class="block text-xs text-gray-400 mb-2">Launch arguments (optional)</label>
+                                    <input id="gameArguments" class="source-input" type="text" placeholder="e.g. -windowed">
+                                </div>
+                                <div class="flex flex-wrap gap-2">
+                                    <button id="saveMyGame" class="play-btn rounded-lg px-4 py-2.5 text-sm font-semibold">Save game</button>
+                                    <button id="cancelMyGameSetup" class="secondary-btn rounded-lg px-4 py-2.5 text-sm">Cancel</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="border-t border-blue-500/10 pt-5 space-y-3">
+                            <div>
                                 <h2 class="text-lg font-semibold">Downloads</h2>
                                 <p class="text-xs text-gray-500 mt-1">Find this game in your registered download sources.</p>
                             </div>
@@ -583,6 +625,126 @@
             document.getElementById('steamButton')?.addEventListener('click', () => openDownload(steamUrl));
             document.getElementById('websiteButton')?.addEventListener('click', () => openDownload(website));
             document.getElementById('showDownloadOptions')?.addEventListener('click', () => showGameDownloadOptions(name));
+            document.getElementById('configureMyGame')?.addEventListener('click', () => {
+                if (!pywebviewReady) return showToast('The Python API is not ready yet.', true);
+                configureMyGame(name, game);
+            });
+        }
+
+        async function loadMyGames() {
+            if (!pywebviewReady || !window.pywebview?.api?.getMyGames) return;
+
+            try {
+                const games = await window.pywebview.api.getMyGames();
+                renderMyGames(games || []);
+            } catch (error) {
+                showToast('Could not load My Games.', true);
+                console.error(error);
+            }
+        }
+
+        function renderMyGames(games) {
+            const grid = document.getElementById('myGamesGrid');
+            const empty = document.getElementById('myGamesEmpty');
+            const count = document.getElementById('myGameCount');
+
+            grid.innerHTML = '';
+            count.textContent = String(games.length);
+            empty.classList.toggle('hidden', games.length > 0);
+
+            games.forEach(game => {
+                const card = document.createElement('article');
+                card.className = 'game-card rounded-xl p-4 flex flex-col gap-3';
+                const title = document.createElement('h2');
+                title.className = 'font-semibold truncate';
+                title.textContent = game.name;
+
+                const executable = document.createElement('p');
+                executable.className = 'text-xs text-gray-500 break-all';
+                executable.textContent = game.executable;
+
+                const args = document.createElement('p');
+                args.className = 'text-xs text-gray-500';
+                args.textContent = game.arguments ? `Arguments: ${game.arguments}` : 'No launch arguments';
+
+                const actions = document.createElement('div');
+                actions.className = 'flex gap-2 mt-auto';
+
+                const launch = document.createElement('button');
+                launch.className = 'play-btn rounded-lg px-4 py-2 text-sm font-semibold flex-1';
+                launch.textContent = 'Play';
+                launch.addEventListener('click', async () => {
+                    const result = await window.pywebview.api.launchGame(game.appid);
+                    showToast(result.message || 'Launch request completed.', !result.success);
+                });
+
+                const remove = document.createElement('button');
+                remove.className = 'secondary-btn rounded-lg px-3 py-2 text-sm text-red-300';
+                remove.textContent = 'Remove';
+                remove.addEventListener('click', async () => {
+                    if (!confirm(`Remove ${game.name} from My Games?`)) return;
+                    const result = await window.pywebview.api.removeGame(game.appid);
+                    showToast(result.message || 'Operation completed.', !result.success);
+                    await loadMyGames();
+                });
+
+                actions.append(launch, remove);
+                card.append(title, executable, args, actions);
+                grid.appendChild(card);
+            });
+        }
+
+        async function configureMyGame(name, game) {
+            const appid = String(game?.strings?.appid || '');
+            const panel = document.getElementById('myGameSetup');
+            const executableInput = document.getElementById('gameExecutable');
+            const argumentsInput = document.getElementById('gameArguments');
+            const configureButton = document.getElementById('configureMyGame');
+
+            panel.classList.remove('hidden');
+            configureButton.textContent = 'Configure game';
+
+            try {
+                const games = await window.pywebview.api.getMyGames();
+                const existing = (games || []).find(item => String(item.appid) === appid);
+                executableInput.value = existing?.executable || '';
+                argumentsInput.value = existing?.arguments || '';
+                configureButton.textContent = existing ? 'Edit My Games entry' : 'Add to My Games';
+            } catch (error) {
+                showToast('Could not load your saved game settings.', true);
+            }
+
+            document.getElementById('browseGameExecutable').onclick = async () => {
+                const result = await window.pywebview.api.selectExecutable();
+                if (result.success) executableInput.value = result.path;
+                else if (!result.cancelled) showToast(result.message || 'Could not select executable.', true);
+            };
+
+            document.getElementById('saveMyGame').onclick = async () => {
+                const executable = executableInput.value.trim();
+                if (!executable) {
+                    showToast('Choose the game executable first.', true);
+                    return;
+                }
+
+                const result = await window.pywebview.api.saveGame(
+                    name,
+                    appid,
+                    executable,
+                    argumentsInput.value
+                );
+                showToast(result.message || 'Could not save game.', !result.success);
+
+                if (result.success) {
+                    panel.classList.add('hidden');
+                    await loadMyGames();
+                    configureButton.textContent = 'Edit My Games entry';
+                }
+            };
+
+            document.getElementById('cancelMyGameSetup').onclick = () => {
+                panel.classList.add('hidden');
+            };
         }
 
         function normalizeGameTitle(value) {
