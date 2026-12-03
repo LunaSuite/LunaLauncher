@@ -15,11 +15,10 @@ import webview
 from backend.steam import search_steam, get_game
 
 APP_NAME = "LunaLauncher"
-MAX_SOURCE_SIZE = 2 * 1024 * 1024
+MAX_SOURCE_SIZE = 25 * 1024 * 1024
 MAX_FEATURED_SIZE = 64 * 1024
 MAX_FEATURED_GAMES = 20
 FEATURED_GAMES_URL = "https://raw.githubusercontent.com/LunaSuite/LunaLauncher/main/featured.txt"
-
 
 def get_data_dir():
     if sys.platform == "win32":
@@ -102,7 +101,7 @@ def read_remote_json(url):
             final_url = validate_source_url(response.geturl())
             content_length = response.headers.get("Content-Length")
             if content_length and int(content_length) > MAX_SOURCE_SIZE:
-                raise ValueError("The source file is larger than 2 MB.")
+                raise ValueError("The source file is larger than 25 MB.")
             content = response.read(MAX_SOURCE_SIZE + 1)
     except HTTPError as error:
         raise ValueError(f"The server returned HTTP {error.code}.") from error
@@ -112,7 +111,7 @@ def read_remote_json(url):
         raise ValueError("The source request timed out.") from error
 
     if len(content) > MAX_SOURCE_SIZE:
-        raise ValueError("The source file is larger than 2 MB.")
+        raise ValueError("The source file is larger than 25 MB.")
 
     try:
         return json.loads(content.decode("utf-8-sig")), final_url
@@ -125,7 +124,7 @@ def read_local_json(path):
     if not source_path.is_file() or source_path.suffix.lower() != ".json":
         raise ValueError("Please select an existing .json file.")
     if source_path.stat().st_size > MAX_SOURCE_SIZE:
-        raise ValueError("The source file is larger than 2 MB.")
+        raise ValueError("The source file is larger than 25 MB.")
 
     try:
         with source_path.open("r", encoding="utf-8-sig") as file:
