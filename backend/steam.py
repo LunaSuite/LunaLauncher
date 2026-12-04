@@ -9,7 +9,6 @@ def search_steam(query):
     response.raise_for_status()
     return response.json().get("items", [])
 
-
 def get_game(app_id):
     response = requests.get(
         "https://store.steampowered.com/api/appdetails",

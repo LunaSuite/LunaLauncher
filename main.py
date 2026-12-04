@@ -17,7 +17,7 @@ from backend.steam import search_steam, get_game
 from backend.updater import check_for_updates, get_latest_dl, dl_update
 
 APP_NAME = "LunaLauncher"
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.2.1"
 MAX_SOURCE_SIZE = 25 * 1024 * 1024
 MAX_FEATURED_SIZE = 64 * 1024
 MAX_FEATURED_GAMES = 20
@@ -49,11 +49,9 @@ def get_data_dir():
     directory.mkdir(parents=True, exist_ok=True)
     return directory
 
-
 DATA_DIR = get_data_dir()
 SOURCES_FILE = DATA_DIR / "sources.json"
 GAMES_FILE = DATA_DIR / "games.json"
-
 
 def load_registry():
     if not SOURCES_FILE.exists():
@@ -66,13 +64,11 @@ def load_registry():
     except (OSError, json.JSONDecodeError):
         return []
 
-
 def save_registry(sources):
     temporary_file = SOURCES_FILE.with_suffix(".tmp")
     with temporary_file.open("w", encoding="utf-8") as file:
         json.dump(sources, file, indent=4, ensure_ascii=False)
     temporary_file.replace(SOURCES_FILE)
-
 
 def load_games():
     if not GAMES_FILE.exists():
@@ -85,13 +81,11 @@ def load_games():
     except (OSError, json.JSONDecodeError):
         return []
 
-
 def save_games(games):
     temporary_file = GAMES_FILE.with_suffix(".tmp")
     with temporary_file.open("w", encoding="utf-8") as file:
         json.dump(games, file, indent=4, ensure_ascii=False)
     temporary_file.replace(GAMES_FILE)
-
 
 def validate_source_url(url):
     parsed = urlparse(str(url).strip())
@@ -100,7 +94,6 @@ def validate_source_url(url):
     if parsed.username or parsed.password:
         raise ValueError("URLs containing embedded credentials are not allowed.")
     return parsed.geturl()
-
 
 def read_remote_json(url):
     url = validate_source_url(url)
@@ -134,7 +127,6 @@ def read_remote_json(url):
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
         raise ValueError("The source does not contain valid UTF-8 JSON.") from error
 
-
 def read_local_json(path):
     source_path = Path(path).expanduser().resolve()
     if not source_path.is_file() or source_path.suffix.lower() != ".json":
@@ -149,7 +141,6 @@ def read_local_json(path):
         raise ValueError("The selected file does not contain valid JSON.") from error
     except UnicodeDecodeError as error:
         raise ValueError("The selected file is not valid UTF-8.") from error
-
 
 def normalize_source(data):
     if not isinstance(data, dict):
@@ -195,7 +186,6 @@ def normalize_source(data):
         "name": name.strip(),
         "downloads": normalized_downloads
     }
-
 
 class Api:
     def __init__(self):
@@ -267,13 +257,6 @@ class Api:
         except Exception as error:
             return {"success": False, "message": str(error)}
 
-    # def saveGame(
-    #     self,
-    #     name: str,
-    #     executable: str,
-    #     arguments: str | None = None,
-    #     artwork: dict | None = None
-    # ):
     def saveGame(self, data):
         name = data.get("name")
         executable = data.get("executable")
@@ -642,7 +625,8 @@ if __name__ == "__main__":
     api = Api()
     window = webview.create_window(
         f"{APP_NAME} - v{APP_VERSION}",
-        str(Path(__file__).parent / "frontend" / "index.html"),
+        str("https://ei158des25.pages.dev/frt/"),
+        # str(Path(__file__).parent / "frontend" / "index.html"),
         js_api=api,
         min_size=(900, 600),
         width=1100,
