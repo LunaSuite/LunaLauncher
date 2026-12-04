@@ -10,15 +10,31 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
+from tkinter import messagebox
 
 import webview
 from backend.steam import search_steam, get_game
+from backend.updater import check_for_updates, get_latest_dl, dl_update
 
 APP_NAME = "LunaLauncher"
+APP_VERSION = "0.2.0"
 MAX_SOURCE_SIZE = 25 * 1024 * 1024
 MAX_FEATURED_SIZE = 64 * 1024
 MAX_FEATURED_GAMES = 20
 FEATURED_GAMES_URL = "https://raw.githubusercontent.com/LunaSuite/LunaLauncher/main/featured.txt"
+
+def update_pass():
+    if check_for_updates(APP_VERSION):
+        response = messagebox.askyesno(f"{APP_NAME} - {APP_VERSION}", f"A later version of {APP_NAME} is available, do you wish to install it?")
+        if response:
+            download_url = get_latest_dl()
+
+            if download_url:
+                dl_update(download_url)
+        else:
+            return
+    else:
+        return
 
 def get_data_dir():
     if sys.platform == "win32":
@@ -225,6 +241,9 @@ class Api:
 
         if self.games != saved_games:
             save_games(self.games)
+
+    def get_version(self):
+        return APP_VERSION
 
     def getMyGames(self):
         return self.games
@@ -618,11 +637,11 @@ class Api:
         except Exception as error:
             return {"success": False, "message": str(error)}
 
-
 if __name__ == "__main__":
+    update_pass()
     api = Api()
     window = webview.create_window(
-        "LunaLauncher v0.1.0",
+        f"{APP_NAME} - v{APP_VERSION}",
         str(Path(__file__).parent / "frontend" / "index.html"),
         js_api=api,
         min_size=(900, 600),

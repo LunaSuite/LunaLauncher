@@ -159,60 +159,12 @@
 
         #toast.visible { opacity: 1; transform: translateY(0); }
 
-        @media (prefers-reduced-motion: reduce) {
+        /* @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after {
                 transition-duration: .01ms !important;
                 animation-duration: .01ms !important;
             }
-        }
-
-        /* .resize-zone {
-            position: fixed;
-            z-index: 999999;
-        }
-
-        [data-edge="left"],
-        [data-edge="right"] {
-            top: 8px;
-            bottom: 8px;
-            width: 5px;
-            cursor: ew-resize;
-        }
-
-        [data-edge="left"] { left: 0; }
-        [data-edge="right"] { right: 0; }
-
-        [data-edge="top"],
-        [data-edge="bottom"] {
-            left: 8px;
-            right: 8px;
-            height: 5px;
-            cursor: ns-resize;
-        }
-
-        [data-edge="top"] { top: 0; }
-        [data-edge="bottom"] { bottom: 0; }
-
-        [data-edge="top-left"],
-        [data-edge="bottom-right"] {
-            cursor: nwse-resize;
-        }
-
-        [data-edge="top-right"],
-        [data-edge="bottom-left"] {
-            cursor: nesw-resize;
-        }
-
-        [data-edge$="-left"],
-        [data-edge$="-right"] {
-            width: 10px;
-            height: 10px;
-        }
-
-        [data-edge="top-left"] { top: 0; left: 0; }
-        [data-edge="top-right"] { top: 0; right: 0; }
-        [data-edge="bottom-left"] { bottom: 0; left: 0; }
-        [data-edge="bottom-right"] { bottom: 0; right: 0; } */
+        } */
     </style>
 </head>
 <body class="text-gray-200 h-screen flex flex-col overflow-hidden">
@@ -344,9 +296,9 @@
 
                 <div id="page-settings" class="page hidden space-y-8">
                     <div><h1 class="text-2xl font-bold">Settings</h1><p class="text-gray-500 text-sm mt-2">Configure your LunaLauncher experience.</p></div>
-                    <div class="game-card rounded-xl p-6 space-y-6"><h2 class="text-lg font-semibold">General</h2><div class="flex items-center justify-between gap-4"><div><h3 class="text-sm font-medium">Launcher name</h3><p class="text-xs text-gray-500 mt-1">Application name</p></div><span class="text-sm text-blue-300">LunaLauncher</span></div><div class="border-t border-blue-500/10"></div><div class="flex items-center justify-between gap-4"><div><h3 class="text-sm font-medium">Version</h3><p class="text-xs text-gray-500 mt-1">Current launcher version</p></div><span class="text-sm text-gray-400">0.1.0</span></div></div>
+                    <div class="game-card rounded-xl p-6 space-y-6"><h2 class="text-lg font-semibold">General</h2><div class="flex items-center justify-between gap-4"><div><h3 class="text-sm font-medium">Launcher name</h3><p class="text-xs text-gray-500 mt-1">Application name</p></div><span class="text-sm text-blue-300">LunaLauncher</span></div><div class="border-t border-blue-500/10"></div><div class="flex items-center justify-between gap-4"><div><h3 class="text-sm font-medium">Version</h3><p class="text-xs text-gray-500 mt-1">Current launcher version</p></div><span class="text-sm text-gray-400" id="setver">x.x.x</span></div></div>
                     <div class="game-card rounded-xl p-6 space-y-6"><h2 class="text-lg font-semibold">Appearance</h2><div class="flex items-center justify-between gap-4"><div><h3 class="text-sm font-medium">Theme</h3><p class="text-xs text-gray-500 mt-1">Launcher color scheme</p></div><span class="text-sm text-blue-300">Midnight Blue</span></div><div class="border-t border-blue-500/10"></div><div class="flex items-center justify-between gap-4"><div><h3 class="text-sm font-medium">Animations</h3><p class="text-xs text-gray-500 mt-1">UI transitions and effects</p></div><span class="text-sm text-green-400">Enabled</span></div></div>
-                    <div class="game-card rounded-xl p-6 space-y-4"><h2 class="text-lg font-semibold">About</h2><p class="text-sm text-gray-400 leading-relaxed">LunaLauncher is a game launcher designed around a modern, clean and immersive experience.</p><div class="text-xs text-gray-500">LunaLauncher · Version 0.1.0</div></div>
+                    <div class="game-card rounded-xl p-6 space-y-4"><h2 class="text-lg font-semibold">About</h2><p class="text-sm text-gray-400 leading-relaxed">LunaLauncher is a game launcher designed around a modern, clean and immersive experience.</p><div class="text-xs text-gray-500">LunaLauncher · Version <span id="setver2">x.x.x</span></div></div>
                 </div>
             </div>
         </section>
@@ -390,6 +342,7 @@
         const featuredGamesGrid = document.getElementById('featuredGamesGrid');
         const featuredGamesStatus = document.getElementById('featuredGamesStatus');
 
+        let appver = null;
         let currentPage = 'store';
         let searchTimer = null;
         let lastQuery = '';
@@ -402,10 +355,20 @@
         window.addEventListener('pywebviewready', () => {
             pywebviewReady = true;
             if (searchInput.value.trim()) searchGames(searchInput.value);
+            getver()
             loadSources();
             loadMyGames();
             loadFeaturedGames();
         });
+
+        async function getver() {
+            appver = await window.pywebview.api.get_version();
+        }
+
+        function loadSettings() {
+            document.getElementById("setver").innerHTML = appver;
+            document.getElementById("setver2").innerHTML = appver;
+        }
 
         function escapeHTML(value) {
             return String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -446,6 +409,7 @@
             if (pageName === 'library') searchInput.focus();
             if (pageName === 'sources') loadSources();
             if (pageName === 'my-games') loadMyGames();
+            if (pageName === 'settings') loadSettings();
         }
 
         navLinks.forEach(link => link.addEventListener('click', event => {
