@@ -21,6 +21,10 @@ A free, privacy-focused desktop game launcher built to keep your game collection
 
 <br>
 
+![LunaLauncher Home Page](https://launcher.lunasuite.top/screenshot.png)
+
+<br>
+
 **[⬇ Download LunaLauncher](https://github.com/LunaSuite/LunaLauncher/releases/latest)** · **[🌐 Project website](https://launcher.lunasuite.top/)** · **[💬 Report a bug](https://github.com/LunaSuite/LunaLauncher/issues)**
 
 </div>
