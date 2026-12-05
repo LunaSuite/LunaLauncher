@@ -1,0 +1,10 @@
+{
+  "LunaLauncher is becoming something...!": {
+    "type": "Announcement",
+    "content": "LunaLauncher now have an official website! Access it at https://launcher.lunasuite.top/!"
+  },
+  "Welcome to LunaLauncher": {
+    "type": "Announcement",
+    "content": "LunaLauncher is being built to give you a clean, modern place to organize and launch your games."
+  }
+}
